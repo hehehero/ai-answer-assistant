@@ -194,25 +194,15 @@ class ElementSelector {
             }, async response => {
                 if (response.status === 'success') {
                     this.updateStatus('🎯 截图完成，正在把图片发给 AI...');
-                    await new Promise(resolve => setTimeout(resolve, 1000));
                     
-                    try {
-                        const clipboardItems = await navigator.clipboard.read();
-                        const hasImage = clipboardItems.some(item => 
-                            item.types.includes('image/png') || 
-                            item.types.includes('image/jpeg')
-                        );
-                        
-                        if (hasImage) {
-                            this.updateStatus('⏳ AI 正在绞尽脑汁思考中...');
-                            this.directPaste();
-                        } else {
-                            this.updateStatus('❌ 截图失败，请重试');
-                        }
-                    } catch (error) {
-                        this.updateStatus('❌ 处理图片时出错');
-                        console.error('检查剪贴失败:', error);
-                    }
+                    // 等待一小段时间确保剪贴板操作完成
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                    
+                    // 直接调用 AI 处理，不验证剪贴板（background.js 已处理）
+                    this.updateStatus('⏳ AI 正在绞尽脑汁思考中...');
+                    this.directPaste();
+                } else {
+                    this.updateStatus('❌ 截图失败，请重试');
                 }
             });
         } catch (error) {

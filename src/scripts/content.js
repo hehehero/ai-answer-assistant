@@ -1,3 +1,42 @@
+// ==================== 侧边栏通信支持 ====================
+
+// 向侧边栏发送消息的函数
+function sendToSidebarFromContent(message) {
+    console.log('📤 [Content] 尝试向侧边栏发送消息:', message.action);
+    
+    chrome.runtime.sendMessage(message, (response) => {
+        if (chrome.runtime.lastError) {
+            console.log('⚠️ [Content] 侧边栏可能未打开');
+        } else {
+            console.log('✅ [Content] 消息已发送到侧边栏');
+        }
+    });
+}
+
+// 更新状态到侧边栏
+function updateSidebarStatusFromContent(status, text) {
+    console.log(`📊 [Content] 更新侧边栏状态: ${status} - ${text}`);
+    sendToSidebarFromContent({
+        action: 'updateStatusFromContent',
+        status: status,
+        text: text
+    });
+}
+
+// 检测浏览器类型
+function getBrowserType() {
+    const userAgent = navigator.userAgent;
+    if (userAgent.includes('Edg/')) {
+        return 'edge';
+    } else if (userAgent.includes('Chrome/')) {
+        return 'chrome';
+    }
+    return 'unknown';
+}
+
+const browserType = getBrowserType();
+console.log(`🌐 [Content] 当前浏览器: ${browserType}`);
+
 class ElementSelector {
     constructor() {
         this.isSelecting = false;
@@ -479,19 +518,29 @@ class ElementSelector {
             statusTitle.textContent = message;
             
             // 根据消息类型设置不同的状态样式
+            let sidebarStatus = 'waiting';
             if (message.includes('❌')) {
                 statusTitle.className = 'status-error';
+                sidebarStatus = 'error';
             } else if (message.includes('正在把图片发给 AI')) {
                 statusTitle.className = 'status-sending';
+                sidebarStatus = 'thinking';
             } else if (message.includes('正在')) {
                 statusTitle.className = 'status-thinking';
+                sidebarStatus = 'thinking';
             } else if (message.includes('截图完成')) {
                 statusTitle.className = 'status-captured';
+                sidebarStatus = 'thinking';
             } else if (message.includes('完成')) {
                 statusTitle.className = 'status-replied';
+                sidebarStatus = 'success';
             } else {
                 statusTitle.className = 'status-waiting';
+                sidebarStatus = 'waiting';
             }
+            
+            // 同时更新侧边栏状态
+            updateSidebarStatusFromContent(sidebarStatus, message);
         }
     }
 }
@@ -728,25 +777,53 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
                     minimizeBtn.textContent = '－';
                 }
             }
-            return;
+            sendResponse({ status: 'success' });
+            return true;
         }
         
         // 如果不存在面板，则创建新的
         console.log('创建浮动面板');
         const panel = createFloatingPanel();
         document.body.appendChild(panel);
+        sendResponse({ status: 'success' });
+        return true;
     } else if (request.action === 'startCapture') {
         console.log('收到开始截图消息');
         selector.mode = 'capture';
         selector.startSelection();
+        sendResponse({ status: 'success' });
+        return true;
     } else if (request.action === 'startPaste') {
         if (!selector.isPasting) {
             selector.directPaste();
         }
+        sendResponse({ status: 'success' });
+        return true;
     } else if (request.action === 'displayResponse') {
         console.log('收到答复内容:', request.data);
         displayResponse(request.data);
+        sendResponse({ status: 'success' });
+        return true;
+    } else if (request.action === 'clearContent') {
+        // 清空浮动面板内容
+        const responseContent = document.querySelector('#responseContent');
+        const statusTitle = document.querySelector('.response-container h3');
+        
+        if (responseContent) {
+            responseContent.innerHTML = '';
+        }
+        
+        if (statusTitle) {
+            statusTitle.textContent = '🚀 AI 已打满鸡血，等待您操作...';
+            statusTitle.className = 'status-waiting';
+        }
+        
+        console.log('已清空浮动面板内容');
+        sendResponse({ status: 'success' });
+        return true;
     }
+
+    return false;
 });
 
 // 初始化选择器

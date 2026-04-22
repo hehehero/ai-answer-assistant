@@ -3,9 +3,14 @@ let screenshotData = null;
 // 存储豆包聊天标签页的ID
 let chatTabId = null;
 
+// 存储侧边栏状态
+let sidebarReady = false;
+
 // 添加重试相关的配置
 const CONFIG = {
-    MESSAGE_TIMEOUT: 40000  // 等待AI回复的超时时间(毫秒)
+    MESSAGE_TIMEOUT: 40000,  // 等待AI回复的超时时间(毫秒)
+    MAX_RETRIES: 3,           // 最大重试次数
+    RETRY_DELAY: 2000         // 重试延迟(毫秒)
 };
 
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
@@ -563,3 +568,333 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         return true;
     }
 });
+
+// ==================== 侧边栏通信支持 ====================
+
+// 监听侧边栏就绪消息
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'sidebarReady') {
+        console.log('✅ [Background] 侧边栏已就绪');
+        sidebarReady = true;
+        sendResponse({ status: 'acknowledged' });
+        return true;
+    }
+    return false;
+});
+
+// 向侧边栏发送消息的函数
+function sendToSidebar(message) {
+    console.log('📤 [Background] 尝试向侧边栏发送消息:', message.action);
+    
+    // 方法1: 使用 chrome.runtime.sendMessage
+    chrome.runtime.sendMessage(message, (response) => {
+        if (chrome.runtime.lastError) {
+            console.log('⚠️ [Background] 侧边栏可能未打开，尝试其他方式');
+            // 错误可以忽略，可能侧边栏未打开
+        } else {
+            console.log('✅ [Background] 消息已发送到侧边栏');
+        }
+    });
+}
+
+// 更新状态到侧边栏
+function updateSidebarStatus(status, text) {
+    console.log(`📊 [Background] 更新侧边栏状态: ${status} - ${text}`);
+    sendToSidebar({
+        action: 'updateStatus',
+        status: status,
+        text: text
+    });
+}
+
+// 显示回复到侧边栏
+function displayResponseInSidebar(data) {
+    console.log('📝 [Background] 向侧边栏发送回复数据');
+    sendToSidebar({
+        action: 'displayResponse',
+        data: data
+    });
+}
+
+// 显示错误到侧边栏
+function displayErrorInSidebar(message) {
+    console.log('❌ [Background] 向侧边栏发送错误:', message);
+    sendToSidebar({
+        action: 'displayError',
+        data: { message: message }
+    });
+}
+
+// ==================== 增强现有功能 ====================
+
+// 重写 newMessage 处理，同时发送到侧边栏
+const originalNewMessageListener = (request, sender, sendResponse) => {
+    if (request.action === 'newMessage') {
+        console.log('📥 [Background] 收到新消息:', request.data);
+        
+        if (request.data && request.data.text) {
+            const responseData = {
+                time: new Date().toLocaleString(),
+                text: request.data.text,
+                status: 'replied',
+                html: request.data.rawHTML
+            };
+
+            // 获取所有标签页
+            chrome.tabs.query({}, (tabs) => {
+                // 遍历所有标签页，找到我们的扩展页面
+                tabs.forEach(tab => {
+                    if (tab.id !== chatTabId) {  // 不发送给豆包标签页
+                        try {
+                            chrome.tabs.sendMessage(tab.id, {
+                                action: 'displayResponse',
+                                data: responseData
+                            });
+                        } catch (error) {
+                            console.error(`发送消息到标签页 ${tab.id} 失败:`, error);
+                        }
+                    }
+                });
+            });
+
+            // 同时发送到侧边栏
+            displayResponseInSidebar(responseData);
+
+            // 延迟关闭窗口
+            setTimeout(() => {
+                if (chatTabId) {
+                    chrome.tabs.get(chatTabId, (tab) => {
+                        if (tab && tab.windowId) {
+                            chrome.windows.remove(tab.windowId, () => {
+                                console.log('✅ [Background] 豆包对话窗口已关闭');
+                                chatTabId = null;
+                            });
+                        }
+                    });
+                }
+            }, 500);
+        }
+    }
+    return true;
+};
+
+// 重写 processImage 中的消息发送，添加侧边栏状态更新
+const originalProcessImage = processImage;
+processImage = function(screenshot, data) {
+    // 更新侧边栏状态
+    updateSidebarStatus('thinking', '⚡ 正在截取精彩瞬间...');
+    
+    const img = new Image();
+    img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = data.rect.width * data.devicePixelRatio;
+        canvas.height = data.rect.height * data.devicePixelRatio;
+        const ctx = canvas.getContext('2d');
+
+        // 裁剪指定区域
+        ctx.drawImage(img,
+            data.rect.x * data.devicePixelRatio,
+            data.rect.y * data.devicePixelRatio,
+            data.rect.width * data.devicePixelRatio,
+            data.rect.height * data.devicePixelRatio,
+            0, 0,
+            data.rect.width * data.devicePixelRatio,
+            data.rect.height * data.devicePixelRatio
+        );
+
+        // 转换为 blob
+        canvas.toBlob(async (blob) => {
+            try {
+                // 先清空剪贴板
+                const emptyItem = new ClipboardItem({
+                    'text/plain': new Blob([''], { type: 'text/plain' })
+                });
+                await navigator.clipboard.write([emptyItem]);
+
+                // 再写入新的图片
+                const clipboardItem = new ClipboardItem({
+                    [blob.type]: blob
+                });
+                await navigator.clipboard.write([clipboardItem]);
+                console.log('✅ 已保存到剪贴板');
+                
+                // 更新侧边栏状态
+                updateSidebarStatus('thinking', '🎯 截图完成，正在把图片发给 AI...');
+                
+                // 发送成功消息回content script
+                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                    chrome.tabs.sendMessage(tabs[0].id, { 
+                        action: 'screenshotSaved',
+                        success: true 
+                    });
+                });
+            } catch (err) {
+                console.error('保存到剪贴板失败:', err);
+                // 更新侧边栏状态为错误
+                updateSidebarStatus('error', '❌ 保存截图失败');
+                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                    chrome.tabs.sendMessage(tabs[0].id, { 
+                        action: 'screenshotSaved',
+                        success: false,
+                        error: err.message
+                    });
+                });
+            }
+        }, 'image/png');
+    };
+    img.src = screenshot;
+};
+
+// 重写 createNewChatTab，添加侧边栏状态更新
+const originalCreateNewChatTab = createNewChatTab;
+createNewChatTab = function(retryCount = 0) {
+    // 更新侧边栏状态
+    updateSidebarStatus('thinking', '⏳ AI 正在绞尽脑汁思考中...');
+    
+    // 先关闭已存在的标签页
+    if (chatTabId) {
+        try {
+            chrome.tabs.remove(chatTabId);
+        } catch (error) {
+            console.log('关闭已存在标签页失败:', error);
+        }
+    }
+
+    // 创建一个面板窗口
+    chrome.windows.create({
+        url: 'https://www.doubao.com/chat',
+        type: 'panel',
+        focused: false,
+        width: 800,
+        height: 600,
+        top: 0,
+        left: 0
+    }, (window) => {
+        const tab = window.tabs[0];
+        chatTabId = tab.id;
+        console.log('✅ [Background] 创建新标签页:', chatTabId);
+
+        // 等待一小段时间后移动窗口
+        setTimeout(() => {
+            chrome.windows.update(window.id, {
+                left: -2000,
+                focused: false
+            });
+        }, 100);
+        
+        // 监听标签页加载完成
+        chrome.tabs.onUpdated.addListener(function listener(tabId, info) {
+            if (tabId === chatTabId && info.status === 'complete') {
+                chrome.tabs.onUpdated.removeListener(listener);
+                console.log('✅ [Background] 标签页加载完成');
+                
+                // 执行粘贴脚本
+                executePasteScript(chatTabId);
+            }
+        });
+
+        // 设置超时检查
+        setTimeout(() => {
+            chrome.tabs.get(chatTabId, (tab) => {
+                if (chrome.runtime.lastError || !tab) {
+                    console.log('❌ [Background] 标签页创建失败或已关闭');
+                    chatTabId = null;
+                    // 更新侧边栏状态为错误
+                    updateSidebarStatus('error', '❌ AI 响应超时，请重试');
+                    handleFailedResponse(chatTabId, retryCount);
+                }
+            });
+        }, CONFIG.MESSAGE_TIMEOUT);
+    });
+};
+
+// 重写 handleFailedResponse，添加侧边栏错误显示
+const originalHandleFailedResponse = handleFailedResponse;
+handleFailedResponse = function(tabId, retryCount) {
+    console.log('❌ [Background] AI回复无效或出错');
+    // 更新侧边栏状态
+    updateSidebarStatus('error', '❌ AI 回复失败，请稍后重试');
+    
+    try {
+        chrome.tabs.remove(tabId);
+        chatTabId = null;
+        retryIfNeeded(retryCount);
+    } catch (error) {
+        console.log('关闭失败标签页失败:', error);
+    }
+};
+
+// ==================== Edge 浏览器兼容性处理 ====================
+
+// 检测浏览器类型
+function getBrowserType() {
+    const userAgent = navigator.userAgent;
+    if (userAgent.includes('Edg/')) {
+        return 'edge';
+    } else if (userAgent.includes('Chrome/')) {
+        return 'chrome';
+    }
+    return 'unknown';
+}
+
+const browserType = getBrowserType();
+console.log(`🌐 [Background] 当前浏览器: ${browserType}`);
+
+// Edge 特定的兼容性处理
+if (browserType === 'edge') {
+    console.log('✅ [Background] 启用 Edge 浏览器兼容性模式');
+    
+    // Edge 可能需要额外的权限处理
+    // 确保 sidePanel API 可用
+    if (chrome.sidePanel) {
+        console.log('✅ [Background] SidePanel API 可用');
+        
+        // Edge 中点击图标时打开侧边栏
+        chrome.action.onClicked.addListener(async (tab) => {
+            try {
+                // 尝试打开侧边栏
+                if (chrome.sidePanel.open) {
+                    await chrome.sidePanel.open({ tabId: tab.id });
+                    console.log('✅ [Background] 已打开 Edge 侧边栏');
+                } else {
+                    // 降级方案：使用原来的 popup 方式
+                    console.log('⚠️ [Background] sidePanel.open 不可用，使用降级方案');
+                    // 先检查Popup是否已经存在
+                    const [{ result }] = await chrome.scripting.executeScript({
+                        target: { tabId: tab.id },
+                        func: () => window.popup !== undefined
+                    });
+            
+                    if (!result) {
+                        await chrome.scripting.executeScript({
+                            target: { tabId: tab.id },
+                            files: ['src/components/Popup.js']
+                        });
+                    }
+                    
+                    chrome.tabs.sendMessage(tab.id, { action: 'showPopup' });
+                }
+            } catch (error) {
+                console.error('❌ [Background] 处理点击事件失败:', error);
+                // 降级方案
+                try {
+                    const [{ result }] = await chrome.scripting.executeScript({
+                        target: { tabId: tab.id },
+                        func: () => window.popup !== undefined
+                    });
+            
+                    if (!result) {
+                        await chrome.scripting.executeScript({
+                            target: { tabId: tab.id },
+                            files: ['src/components/Popup.js']
+                        });
+                    }
+                    
+                    chrome.tabs.sendMessage(tab.id, { action: 'showPopup' });
+                } catch (e) {
+                    console.error('❌ [Background] 降级方案也失败:', e);
+                }
+            }
+        });
+    }
+}

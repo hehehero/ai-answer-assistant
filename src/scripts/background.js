@@ -861,28 +861,67 @@ chrome.action.onClicked.addListener(async (tab) => {
     }
 
     // 降级方案：使用原来的 popup 方式
-    Logger.step('1', '使用 popup 方式');
+    // 注意：content.js 已经作为 content script 自动注入，包含 createFloatingPanel 函数
+    Logger.step('1', '使用 popup 方式（通过 content.js）');
     try {
-        Logger.step('1.1', '检查 Popup 是否已存在');
-        const [{ result }] = await chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            func: () => window.popup !== undefined
+        Logger.step('1.1', '发送 showPopup 消息到 content.js');
+        // 直接发送消息，content.js 已经注入并监听 showPopup 消息
+        chrome.tabs.sendMessage(tab.id, { action: 'showPopup' }, (response) => {
+            if (chrome.runtime.lastError) {
+                Logger.warn('content.js 可能未响应，尝试手动处理');
+                // 如果 content.js 没有响应，尝试注入脚本
+                handlePopupManually(tab.id);
+            } else {
+                Logger.success('Popup 已显示（通过 content.js）');
+            }
         });
-
-        if (!result) {
-            Logger.step('1.2', '注入 Popup.js');
-            await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                files: ['src/components/Popup.js']
-            });
-        }
-        
-        Logger.step('1.3', '发送 showPopup 消息');
-        chrome.tabs.sendMessage(tab.id, { action: 'showPopup' });
-        Logger.success('Popup 已显示');
         
     } catch (error) {
         Logger.error('处理 Popup 失败', error);
+    }
+}
+
+// 手动处理 popup 的辅助函数
+async function handlePopupManually(tabId) {
+    Logger.start('handlePopupManually - 手动处理 Popup');
+    
+    try {
+        Logger.step('1', '检查 content.js 是否已初始化');
+        const [{ result }] = await chrome.scripting.executeScript({
+            target: { tabId: tabId },
+            func: () => typeof selector !== 'undefined'
+        });
+
+        if (!result) {
+            Logger.step('1.1', 'content.js 未初始化，尝试注入');
+            // 注入 content.js（如果还没有注入）
+            try {
+                await chrome.scripting.executeScript({
+                    target: { tabId: tabId },
+                    files: ['src/scripts/content.js']
+                });
+                Logger.success('已注入 content.js');
+            } catch (injectErr) {
+                Logger.warn('注入 content.js 失败，可能已经注入', injectErr);
+            }
+        } else {
+            Logger.success('content.js 已初始化');
+        }
+
+        Logger.step('2', '发送 showPopup 消息');
+        chrome.tabs.sendMessage(tabId, { action: 'showPopup' }, (response) => {
+            if (chrome.runtime.lastError) {
+                Logger.error('发送 showPopup 消息失败', chrome.runtime.lastError);
+            } else {
+                Logger.success('Popup 已显示');
+            }
+        });
+        
+        Logger.end('handlePopupManually', true);
+        
+    } catch (error) {
+        Logger.error('handlePopupManually 失败', error);
+        Logger.end('handlePopupManually', false);
     }
     
     Logger.end('点击扩展图标', true);

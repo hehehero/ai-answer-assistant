@@ -1,0 +1,450 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: #333;
+    background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+    min-height: 100vh;
+}
+
+#sidebar-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    padding: 12px;
+    gap: 12px;
+}
+
+/* 头部样式 */
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #7F7FD5 0%, #86A8E7 50%, #91EAE4 100%);
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(127, 127, 213, 0.2);
+}
+
+.header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: white;
+    font-weight: 600;
+    font-size: 15px;
+}
+
+.header-title .icon {
+    font-size: 18px;
+}
+
+.header-badge {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+/* 操作按钮区 */
+.action-section {
+    display: flex;
+    gap: 8px;
+}
+
+.action-btn {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 12px 8px;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.action-btn.primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.action-btn.primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.action-btn.primary:active {
+    transform: translateY(0);
+}
+
+.action-btn.secondary {
+    background: white;
+    color: #666;
+    border: 1px solid #e0e0e0;
+}
+
+.action-btn.secondary:hover {
+    background: #f8f9fa;
+    border-color: #7F7FD5;
+    color: #7F7FD5;
+}
+
+.btn-icon {
+    font-size: 20px;
+}
+
+.btn-text {
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* 状态显示区 */
+.status-section {
+    background: white;
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.status-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4CAF50;
+    animation: pulse 2s infinite;
+}
+
+.status-dot.thinking {
+    background: #FF9800;
+    animation: pulse 1s infinite;
+}
+
+.status-dot.error {
+    background: #F44336;
+}
+
+.status-dot.success {
+    background: #4CAF50;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+        transform: scale(1);
+    }
+    50% {
+        opacity: 0.7;
+        transform: scale(1.1);
+    }
+}
+
+.status-text {
+    font-size: 13px;
+    color: #666;
+    font-weight: 500;
+}
+
+/* 结果显示区 */
+.result-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    background: white;
+    border-radius: 10px;
+    overflow: hidden;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    min-height: 0;
+}
+
+.result-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+    border-bottom: 1px solid #e0e0e0;
+}
+
+.result-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #333;
+}
+
+.result-time {
+    font-size: 11px;
+    color: #999;
+}
+
+.result-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    min-height: 0;
+}
+
+/* 空状态 */
+.empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    text-align: center;
+    color: #999;
+    padding: 20px;
+}
+
+.empty-icon {
+    font-size: 48px;
+    margin-bottom: 12px;
+    opacity: 0.6;
+}
+
+.empty-text {
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* AI 回复内容 */
+.ai-response {
+    background: #f8f9fa;
+    border-radius: 8px;
+    padding: 12px;
+    border-left: 3px solid #7F7FD5;
+}
+
+.response-text {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #333;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+.response-text pre {
+    background: #fff;
+    border: 1px solid #e0e0e0;
+    border-radius: 6px;
+    padding: 10px;
+    margin: 8px 0;
+    overflow-x: auto;
+    font-size: 12px;
+    font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+}
+
+.response-text code {
+    background: #fff;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: 'Monaco', 'Menlo', 'Consolas', monospace;
+    color: #7F7FD5;
+}
+
+.response-text blockquote {
+    border-left: 3px solid #7F7FD5;
+    margin: 8px 0;
+    padding: 8px 12px;
+    background: #fff;
+    font-style: italic;
+    color: #666;
+}
+
+.response-text ul,
+.response-text ol {
+    margin: 8px 0;
+    padding-left: 20px;
+}
+
+.response-text li {
+    margin: 4px 0;
+}
+
+.response-text strong {
+    color: #7F7FD5;
+    font-weight: 600;
+}
+
+.response-text em {
+    color: #666;
+    font-style: italic;
+}
+
+/* 底部 */
+.sidebar-footer {
+    text-align: center;
+    padding: 8px;
+}
+
+.footer-text {
+    font-size: 11px;
+    color: #999;
+}
+
+/* 滚动条样式 */
+.result-content::-webkit-scrollbar {
+    width: 4px;
+}
+
+.result-content::-webkit-scrollbar-track {
+    background: #f1f1f1;
+    border-radius: 2px;
+}
+
+.result-content::-webkit-scrollbar-thumb {
+    background: #c1c1c1;
+    border-radius: 2px;
+}
+
+.result-content::-webkit-scrollbar-thumb:hover {
+    background: #a1a1a1;
+}
+
+/* 按钮禁用状态 */
+.action-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+}
+
+/* 加载动画 */
+.loading-spinner {
+    display: inline-block;
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.3);
+    border-radius: 50%;
+    border-top-color: white;
+    animation: spin 1s ease-in-out infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* 错误提示 */
+.error-message {
+    background: #fff5f5;
+    border: 1px solid #fed7d7;
+    border-radius: 8px;
+    padding: 12px;
+    color: #c53030;
+    font-size: 13px;
+}
+
+/* 成功提示 */
+.success-message {
+    background: #f0fff4;
+    border: 1px solid #c6f6d5;
+    border-radius: 8px;
+    padding: 12px;
+    color: #2f855a;
+    font-size: 13px;
+}
+
+/* 响应式适配 */
+@media (max-width: 300px) {
+    .action-section {
+        flex-direction: column;
+    }
+    
+    .action-btn {
+        flex-direction: row;
+        padding: 10px 12px;
+    }
+    
+    .btn-icon {
+        font-size: 16px;
+    }
+}
+
+/* 深色模式适配 */
+@media (prefers-color-scheme: dark) {
+    body {
+        background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    }
+    
+    .sidebar-header {
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    }
+    
+    .status-section,
+    .result-section {
+        background: #1e1e2e;
+        box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    
+    .result-header {
+        background: linear-gradient(135deg, #2a2a3e 0%, #1e1e2e 100%);
+        border-bottom-color: #3a3a4e;
+    }
+    
+    .result-title {
+        color: #e0e0e0;
+    }
+    
+    .status-text {
+        color: #b0b0b0;
+    }
+    
+    .action-btn.secondary {
+        background: #2a2a3e;
+        border-color: #3a3a4e;
+        color: #b0b0b0;
+    }
+    
+    .action-btn.secondary:hover {
+        background: #3a3a4e;
+        border-color: #7F7FD5;
+    }
+    
+    .ai-response {
+        background: #2a2a3e;
+        border-left-color: #7F7FD5;
+    }
+    
+    .response-text {
+        color: #e0e0e0;
+    }
+    
+    .response-text pre,
+    .response-text code {
+        background: #1e1e2e;
+        border-color: #3a3a4e;
+    }
+    
+    .response-text blockquote {
+        background: #1e1e2e;
+        color: #b0b0b0;
+    }
+    
+    .empty-text {
+        color: #666;
+    }
+    
+    .footer-text {
+        color: #666;
+    }
+}

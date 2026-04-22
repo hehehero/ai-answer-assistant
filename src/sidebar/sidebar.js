@@ -64,7 +64,6 @@ class SidebarApp {
         // 禁用按钮防止重复点击
         if (captureBtn) {
             captureBtn.disabled = true;
-            const originalHTML = captureBtn.innerHTML;
             captureBtn.innerHTML = `
                 <span class="btn-icon"><span class="loading-spinner"></span></span>
                 <span class="btn-text">截图中...</span>
@@ -73,7 +72,7 @@ class SidebarApp {
 
         try {
             // 更新状态
-            this.updateStatus('thinking', '⚡ 正在截取精彩瞬间...');
+            this.updateStatus('thinking', '⚡ 正在准备截图...');
 
             // 获取当前活动标签页
             const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -82,29 +81,47 @@ class SidebarApp {
                 throw new Error('无法获取当前标签页');
             }
 
-            // 发送消息给 content.js 开始截图
-            chrome.tabs.sendMessage(tab.id, {
-                action: 'startCapture'
-            }, (response) => {
-                if (response && response.status === 'success') {
-                    console.log('✅ [Sidebar] 截图命令已发送');
-                } else {
-                    console.log('⚠️ [Sidebar] 尝试注入脚本...');
-                    // 如果 content script 没有响应，尝试注入脚本
-                    this.injectAndStartCapture(tab.id);
-                }
-            });
+            console.log('✅ [Sidebar] 当前标签页:', tab.id, tab.url);
 
-            // 恢复按钮状态（如果10秒内没有响应）
-            setTimeout(() => {
-                this.restoreCaptureButton();
-            }, 10000);
+            // 先尝试直接发送消息
+            try {
+                const response = await this.sendMessageToTab(tab.id, { action: 'startCapture' });
+                
+                if (response && response.status === 'success') {
+                    console.log('✅ [Sidebar] 截图命令已发送到 content.js');
+                    this.updateStatus('thinking', '📷 请点击想要截图的元素，按 ESC 取消');
+                } else {
+                    console.log('⚠️ [Sidebar] content.js 未响应，尝试注入脚本...');
+                    await this.injectAndStartCapture(tab.id);
+                }
+            } catch (error) {
+                console.log('⚠️ [Sidebar] 直接发送消息失败，尝试注入脚本:', error);
+                await this.injectAndStartCapture(tab.id);
+            }
 
         } catch (error) {
             console.error('❌ [Sidebar] 开始截图失败:', error);
-            this.updateStatus('error', '❌ 截图失败，请重试');
+            this.updateStatus('error', '❌ ' + (error.message || '截图失败，请重试'));
             this.restoreCaptureButton();
         }
+    }
+
+    // 辅助方法：发送消息到标签页，带超时
+    sendMessageToTab(tabId, message) {
+        return new Promise((resolve, reject) => {
+            const timeout = setTimeout(() => {
+                reject(new Error('消息发送超时'));
+            }, 3000);
+
+            chrome.tabs.sendMessage(tabId, message, (response) => {
+                clearTimeout(timeout);
+                if (chrome.runtime.lastError) {
+                    reject(chrome.runtime.lastError);
+                } else {
+                    resolve(response);
+                }
+            });
+        });
     }
 
     async injectAndStartCapture(tabId) {
@@ -293,23 +310,4 @@ class SidebarApp {
 // 页面加载完成后初始化
 document.addEventListener('DOMContentLoaded', () => {
     window.sidebarApp = new SidebarApp();
-});
-
-// 监听来自 content.js 的消息转发
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-    // 转发状态更新
-    if (request.action === 'updateStatusFromContent') {
-        window.sidebarApp?.updateStatus(request.status, request.text);
-        sendResponse({ status: 'received' });
-        return true;
-    }
-
-    // 转发显示回复
-    if (request.action === 'displayResponseFromContent') {
-        window.sidebarApp?.displayResponse(request.data);
-        sendResponse({ status: 'received' });
-        return true;
-    }
-
-    return false;
 });

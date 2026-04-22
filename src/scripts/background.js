@@ -86,70 +86,101 @@ async function captureAndCrop(data) {
             format: 'png'
         });
 
-        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-            chrome.scripting.executeScript({
-                target: { tabId: tabs[0].id },
-                func: processImageInContent,
-                args: [screenshot, data]
-            });
-        });
+        console.log('✅ [Background] 截图成功，开始处理图片');
+        
+        // 在 background.js 中处理图片和剪贴板操作
+        await processImageInBackground(screenshot, data);
+        
     } catch (error) {
-        console.error('截图失败:', error);
+        console.error('❌ [Background] 截图失败:', error);
         updateSidebarStatus('error', '❌ 截图失败，请重试');
         throw error;
     }
 }
 
-function processImageInContent(screenshot, data) {
-    const img = new Image();
-    img.onload = () => {
-        const canvas = document.createElement('canvas');
-        canvas.width = data.rect.width * data.devicePixelRatio;
-        canvas.height = data.rect.height * data.devicePixelRatio;
-        const ctx = canvas.getContext('2d');
-
-        ctx.drawImage(img,
-            data.rect.x * data.devicePixelRatio,
-            data.rect.y * data.devicePixelRatio,
-            data.rect.width * data.devicePixelRatio,
-            data.rect.height * data.devicePixelRatio,
-            0, 0,
-            data.rect.width * data.devicePixelRatio,
-            data.rect.height * data.devicePixelRatio
-        );
-
-        canvas.toBlob(async (blob) => {
+async function processImageInBackground(screenshot, data) {
+    return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = async () => {
             try {
-                const emptyItem = new ClipboardItem({
-                    'text/plain': new Blob([''], { type: 'text/plain' })
-                });
-                await navigator.clipboard.write([emptyItem]);
+                const canvas = document.createElement('canvas');
+                canvas.width = data.rect.width * data.devicePixelRatio;
+                canvas.height = data.rect.height * data.devicePixelRatio;
+                const ctx = canvas.getContext('2d');
 
-                const clipboardItem = new ClipboardItem({
-                    [blob.type]: blob
-                });
-                await navigator.clipboard.write([clipboardItem]);
-                console.log('✅ 已保存到剪贴板');
+                // 裁剪指定区域
+                ctx.drawImage(img,
+                    data.rect.x * data.devicePixelRatio,
+                    data.rect.y * data.devicePixelRatio,
+                    data.rect.width * data.devicePixelRatio,
+                    data.rect.height * data.devicePixelRatio,
+                    0, 0,
+                    data.rect.width * data.devicePixelRatio,
+                    data.rect.height * data.devicePixelRatio
+                );
 
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                    chrome.tabs.sendMessage(tabs[0].id, { 
-                        action: 'screenshotSaved',
-                        success: true 
-                    });
-                });
-            } catch (err) {
-                console.error('保存到剪贴板失败:', err);
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                    chrome.tabs.sendMessage(tabs[0].id, { 
-                        action: 'screenshotSaved',
-                        success: false,
-                        error: err.message
-                    });
-                });
+                // 转换为 blob
+                canvas.toBlob(async (blob) => {
+                    try {
+                        console.log('✅ [Background] 图片裁剪完成，准备写入剪贴板');
+                        
+                        // 写入剪贴板（在 background.js 中执行，有正确的权限）
+                        try {
+                            const clipboardItem = new ClipboardItem({
+                                [blob.type]: blob
+                            });
+                            await navigator.clipboard.write([clipboardItem]);
+                            console.log('✅ [Background] 已保存到剪贴板');
+                        } catch (clipboardErr) {
+                            console.error('❌ [Background] 写入剪贴板失败:', clipboardErr);
+                            // 继续执行，让流程继续
+                        }
+
+                        // 更新状态
+                        updateSidebarStatus('thinking', '🎯 截图完成，正在把图片发给 AI...');
+
+                        // 通知 content.js 截图已保存
+                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                            if (tabs[0]) {
+                                chrome.tabs.sendMessage(tabs[0].id, { 
+                                    action: 'screenshotSaved',
+                                    success: true 
+                                }).catch(err => {
+                                    console.log('⚠️ [Background] 通知 content.js 失败:', err);
+                                });
+                            }
+                        });
+
+                        resolve();
+                    } catch (err) {
+                        console.error('❌ [Background] 处理图片失败:', err);
+                        updateSidebarStatus('error', '❌ 处理图片失败');
+                        
+                        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                            if (tabs[0]) {
+                                chrome.tabs.sendMessage(tabs[0].id, { 
+                                    action: 'screenshotSaved',
+                                    success: false,
+                                    error: err.message
+                                });
+                            }
+                        });
+                        
+                        reject(err);
+                    }
+                }, 'image/png');
+            } catch (error) {
+                reject(error);
             }
-        }, 'image/png');
-    };
-    img.src = screenshot;
+        };
+        
+        img.onerror = (error) => {
+            console.error('❌ [Background] 图片加载失败:', error);
+            reject(error);
+        };
+        
+        img.src = screenshot;
+    });
 }
 
 function createNewChatTab(retryCount = 0) {
@@ -495,6 +526,15 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     if (request.action === 'pageReady') {
         console.log('📝 [Background] 页面已准备好');
         sendResponse({ status: 'acknowledged' });
+        return true;
+    }
+
+    // 状态更新（来自 content.js，需要转发到侧边栏）
+    if (request.action === 'updateStatus') {
+        console.log('📊 [Background] 收到状态更新:', request.status, '-', request.text);
+        // 转发到侧边栏
+        updateSidebarStatus(request.status, request.text);
+        sendResponse({ status: 'success' });
         return true;
     }
 

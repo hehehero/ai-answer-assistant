@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI助手 - 侧边栏</title>
+    <link rel="stylesheet" href="sidebar.css">
+</head>
+<body>
+    <div id="sidebar-container">
+        <!-- 头部 -->
+        <div class="sidebar-header">
+            <div class="header-title">
+                <span class="icon">🤖</span>
+                <span>AI助手</span>
+            </div>
+            <div class="header-badge">v1.2.0</div>
+        </div>
+
+        <!-- 操作按钮区 -->
+        <div class="action-section">
+            <button class="action-btn primary" id="captureBtn">
+                <span class="btn-icon">📷</span>
+                <span class="btn-text">截图提问</span>
+            </button>
+            <button class="action-btn secondary" id="clearBtn">
+                <span class="btn-icon">🗑️</span>
+                <span class="btn-text">清空内容</span>
+            </button>
+        </div>
+
+        <!-- 状态显示区 -->
+        <div class="status-section">
+            <div class="status-header">
+                <span class="status-dot" id="statusDot"></span>
+                <span class="status-text" id="statusText">准备就绪</span>
+            </div>
+        </div>
+
+        <!-- 结果显示区 -->
+        <div class="result-section">
+            <div class="result-header">
+                <span class="result-title">AI 回复</span>
+                <span class="result-time" id="resultTime"></span>
+            </div>
+            <div class="result-content" id="resultContent">
+                <div class="empty-state">
+                    <div class="empty-icon">💭</div>
+                    <div class="empty-text">点击"截图提问"按钮<br>开始使用 AI 助手</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部信息 -->
+        <div class="sidebar-footer">
+            <span class="footer-text">吾爱ID: hehehero</span>
+        </div>
+    </div>
+
+    <script src="sidebar.js"></script>
+</body>
+</html>

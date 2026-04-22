@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "AI助手",
   "short_name": "AI助手",
-  "version": "1.1.0",
-  "description": "一个帮助用户快速获取AI回答的Chrome浏览器扩展",
+  "version": "1.2.0",
+  "description": "一个帮助用户快速获取AI回答的浏览器扩展，支持Chrome和Edge浏览器",
   "permissions": [
     "activeTab",
     "clipboardRead",
@@ -12,10 +12,12 @@
     "tabs",
     "cookies",
     "windows",
-    "system.display"
+    "system.display",
+    "sidePanel"
   ],
   "host_permissions": [
-    "https://www.doubao.com/*"
+    "https://www.doubao.com/*",
+    "<all_urls>"
   ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'; frame-src https://*.doubao.com/"
@@ -26,7 +28,11 @@
       "32": "src/assets/icons/icon-32.png",
       "48": "src/assets/icons/icon-48.png",
       "128": "src/assets/icons/icon-128.png"
-    }
+    },
+    "default_title": "AI助手"
+  },
+  "side_panel": {
+    "default_path": "src/sidebar/sidebar.html"
   },
   "icons": {
     "16": "src/assets/icons/icon-16.png",
@@ -44,8 +50,14 @@
   "background": {
     "service_worker": "src/scripts/background.js"
   },
-  "web_accessible_resources": [{
-    "resources": ["src/scripts/iframe-script.js"],
-    "matches": ["https://www.doubao.com/*"]
-  }]
+  "web_accessible_resources": [
+    {
+      "resources": ["src/scripts/iframe-script.js"],
+      "matches": ["https://www.doubao.com/*"]
+    },
+    {
+      "resources": ["src/sidebar/*"],
+      "matches": ["<all_urls>"]
+    }
+  ]
 } 

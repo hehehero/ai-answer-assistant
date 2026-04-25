@@ -773,4 +773,242 @@ body.selecting * {
     background-color: #1890ff;
     color: white;
 }
+
+/* 设置按钮样式 */
+.panel-header .settings-btn {
+    cursor: pointer;
+    color: #666;
+    font-size: 16px;
+    line-height: 1;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.panel-header .settings-btn:hover {
+    background-color: #7F7FD5;
+    color: white;
+}
+
+/* 复制按钮样式 */
+.copy-btn {
+    padding: 4px 10px;
+    margin-left: 8px;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    background: #FFFFFF;
+    color: #4A5568;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.copy-btn:hover {
+    background: #EDF2F7;
+    border-color: #CBD5E0;
+    color: #2D3748;
+}
+
+.copy-btn span {
+    margin-right: 4px;
+}
+
+.copy-btn.copy-success {
+    background: #F0FFF4;
+    border-color: #68D391;
+    color: #2F855A;
+}
+
+.copy-btn.copy-failed {
+    background: #FFF5F5;
+    border-color: #FC8181;
+    color: #C53030;
+}
+
+/* 文本输入区域样式 */
+.text-input-section {
+    padding: 8px 0;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+.input-wrapper {
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+}
+
+.text-input {
+    flex: 1;
+    min-height: 40px;
+    max-height: 120px;
+    padding: 8px 12px;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: vertical;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    transition: all 0.2s ease;
+}
+
+.text-input:focus {
+    outline: none;
+    border-color: #7F7FD5;
+    box-shadow: 0 0 0 2px rgba(127, 127, 213, 0.1);
+}
+
+.text-input::placeholder {
+    color: #A0AEC0;
+}
+
+.send-text-btn {
+    padding: 8px 16px;
+    border: 1px solid #7F7FD5;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #7F7FD5, #86A8E7);
+    color: white;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.send-text-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 8px rgba(127, 127, 213, 0.3);
+}
+
+.send-text-btn:active {
+    transform: translateY(0);
+}
+
+.send-text-btn span {
+    margin-right: 4px;
+}
+
+/* 设置面板样式 */
+.settings-panel {
+    background: #F7FAFC;
+    border-radius: 6px;
+    margin: 8px 0;
+    overflow: hidden;
+    transition: all 0.3s ease;
+}
+
+.settings-panel.hidden {
+    display: none;
+}
+
+.settings-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    background: linear-gradient(135deg, #7F7FD5, #86A8E7);
+}
+
+.settings-header h4 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: white;
+}
+
+.close-settings-btn {
+    cursor: pointer;
+    color: white;
+    font-size: 16px;
+    line-height: 1;
+    padding: 0 4px;
+    border-radius: 4px;
+    opacity: 0.8;
+    transition: all 0.2s ease;
+}
+
+.close-settings-btn:hover {
+    opacity: 1;
+    background-color: rgba(255, 255, 255, 0.2);
+}
+
+.settings-content {
+    padding: 12px;
+}
+
+.setting-item {
+    margin-bottom: 12px;
+}
+
+.setting-item:last-child {
+    margin-bottom: 0;
+}
+
+.setting-item.hidden {
+    display: none;
+}
+
+.setting-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+    color: #4A5568;
+    margin-bottom: 6px;
+}
+
+.setting-label input[type="checkbox"] {
+    margin-right: 6px;
+    cursor: pointer;
+}
+
+.setting-input {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #E2E8F0;
+    border-radius: 4px;
+    font-size: 12px;
+    box-sizing: border-box;
+    transition: all 0.2s ease;
+}
+
+.setting-input:focus {
+    outline: none;
+    border-color: #7F7FD5;
+    box-shadow: 0 0 0 2px rgba(127, 127, 213, 0.1);
+}
+
+.setting-input::placeholder {
+    color: #A0AEC0;
+}
+
+.setting-actions {
+    display: flex;
+    justify-content: flex-end;
+    padding-top: 8px;
+    border-top: 1px solid #E2E8F0;
+    margin-top: 8px;
+}
+
+.save-config-btn {
+    padding: 6px 16px;
+    border: 1px solid #7F7FD5;
+    border-radius: 4px;
+    background: linear-gradient(135deg, #7F7FD5, #86A8E7);
+    color: white;
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.save-config-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 2px 6px rgba(127, 127, 213, 0.3);
+}
+
+.save-config-btn.save-success {
+    background: linear-gradient(135deg, #48BB78, #68D391);
+    border-color: #48BB78;
+}
+
+.save-config-btn span {
+    margin-right: 4px;
+}
  

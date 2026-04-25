@@ -227,6 +227,7 @@ async function captureAndCrop(data) {
 }
 
 // 在内容脚本中处理图像
+// 注意：此函数会被注入到内容脚本中执行，只能使用内容脚本可用的API
 function processImage(screenshot, data) {
     const img = new Image();
     img.onload = () => {
@@ -262,21 +263,18 @@ function processImage(screenshot, data) {
                 await navigator.clipboard.write([clipboardItem]);
                 console.log('✅ 已保存到剪贴板');
                 
-                // 发送成功消息回content script
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                    chrome.tabs.sendMessage(tabs[0].id, { 
-                        action: 'screenshotSaved',
-                        success: true 
-                    });
+                // 发送成功消息（使用runtime.sendMessage，在内容脚本中可用）
+                chrome.runtime.sendMessage({ 
+                    action: 'screenshotSaved',
+                    success: true 
                 });
             } catch (err) {
                 console.error('保存到剪贴板失败:', err);
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-                    chrome.tabs.sendMessage(tabs[0].id, { 
-                        action: 'screenshotSaved',
-                        success: false,
-                        error: err.message
-                    });
+                // 发送失败消息
+                chrome.runtime.sendMessage({ 
+                    action: 'screenshotSaved',
+                    success: false,
+                    error: err.message
                 });
             }
         }, 'image/png');
@@ -766,6 +764,23 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
         console.log('📝 [Background] 收到文本消息:', request.text);
         sendTextMessage(request.text);
         sendResponse({ status: 'processing' });
+        return true;
+    }
+});
+
+// 处理截图保存消息（从processImage函数接收，转发给content script）
+chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (request.action === 'screenshotSaved') {
+        console.log('📝 [Background] 收到截图保存消息:', request.success);
+        
+        // 将消息转发给当前活动标签页的content script
+        chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+            if (tabs[0]) {
+                chrome.tabs.sendMessage(tabs[0].id, request);
+            }
+        });
+        
+        sendResponse({ status: 'forwarded' });
         return true;
     }
 });

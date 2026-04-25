@@ -288,21 +288,7 @@ let extensionWindowId = null;
 // 修改点击事件处理
 chrome.action.onClicked.addListener(async (tab) => {
     try {
-        // 先检查Popup是否已经存在
-        const [{ result }] = await chrome.scripting.executeScript({
-            target: { tabId: tab.id },
-            func: () => window.popup !== undefined
-        });
-
-        if (!result) {
-            // 如果Popup不存在，才注入脚本
-            await chrome.scripting.executeScript({
-                target: { tabId: tab.id },
-                files: ['src/components/Popup.js']
-            });
-        }
-        
-        // 发送显示消息
+        // 直接发送显示消息，content.js已经自动注入并包含完整功能
         chrome.tabs.sendMessage(tab.id, { action: 'showPopup' });
     } catch (error) {
         console.error('处理Popup失败:', error);

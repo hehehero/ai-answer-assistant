@@ -496,6 +496,48 @@ class ElementSelector {
     }
 }
 
+// 配置管理
+const CONFIG_KEY = 'ai_answer_assistant_config';
+const DEFAULT_CONFIG = {
+    apiEndpoint: 'https://api.openai.com/v1/chat/completions',
+    apiKey: '',
+    model: 'gpt-3.5-turbo',
+    useCustomAPI: false
+};
+
+// 加载配置
+function loadConfig() {
+    return new Promise((resolve) => {
+        chrome.storage.local.get(CONFIG_KEY, (result) => {
+            const config = result[CONFIG_KEY] || DEFAULT_CONFIG;
+            resolve(config);
+        });
+    });
+}
+
+// 保存配置
+function saveConfig(config) {
+    return new Promise((resolve) => {
+        chrome.storage.local.set({ [CONFIG_KEY]: config }, () => {
+            resolve();
+        });
+    });
+}
+
+// 显示保存成功提示
+function showSaveSuccess() {
+    const saveBtn = document.querySelector('.save-config-btn');
+    if (saveBtn) {
+        const originalText = saveBtn.innerHTML;
+        saveBtn.innerHTML = '✓ 已保存';
+        saveBtn.classList.add('save-success');
+        setTimeout(() => {
+            saveBtn.innerHTML = originalText;
+            saveBtn.classList.remove('save-success');
+        }, 2000);
+    }
+}
+
 function createFloatingPanel() {
     const panel = document.createElement('div');
     panel.className = 'floating-panel';
@@ -503,6 +545,7 @@ function createFloatingPanel() {
         <div class="panel-header">
             <span class="title">AI助手 吾爱ID:hehehero</span>
             <div class="panel-controls">
+                <span class="settings-btn" title="设置">⚙️</span>
                 <span class="minimize-btn">－</span>
                 <span class="close-btn">×</span>
             </div>
@@ -518,6 +561,45 @@ function createFloatingPanel() {
                 <button class="panel-button hidden" id="pasteBtn">
                     <span>📋</span>粘贴
                 </button>
+            </div>
+            <div class="text-input-section">
+                <div class="input-wrapper">
+                    <textarea class="text-input" id="textInput" placeholder="输入您的问题..."></textarea>
+                    <button class="send-text-btn" id="sendTextBtn">
+                        <span>🚀</span>发送
+                    </button>
+                </div>
+            </div>
+            <div class="settings-panel hidden" id="settingsPanel">
+                <div class="settings-header">
+                    <h4>API 设置</h4>
+                    <span class="close-settings-btn">×</span>
+                </div>
+                <div class="settings-content">
+                    <div class="setting-item">
+                        <label class="setting-label">
+                            <input type="checkbox" id="useCustomAPI" />
+                            使用自定义 API
+                        </label>
+                    </div>
+                    <div class="setting-item" id="apiSettingsGroup">
+                        <label class="setting-label">接口地址</label>
+                        <input type="text" class="setting-input" id="apiEndpoint" placeholder="https://api.openai.com/v1/chat/completions" />
+                    </div>
+                    <div class="setting-item">
+                        <label class="setting-label">API 密钥</label>
+                        <input type="password" class="setting-input" id="apiKey" placeholder="sk-..." />
+                    </div>
+                    <div class="setting-item">
+                        <label class="setting-label">模型名称</label>
+                        <input type="text" class="setting-input" id="modelName" placeholder="gpt-3.5-turbo" />
+                    </div>
+                    <div class="setting-actions">
+                        <button class="save-config-btn" id="saveConfigBtn">
+                            <span>💾</span>保存设置
+                        </button>
+                    </div>
+                </div>
             </div>
             <div class="response-container">
                 <h3 class="status-waiting">🚀 AI 已打满鸡血，等待您的操作...</h3>
@@ -656,7 +738,184 @@ function createFloatingPanel() {
         }
     });
 
+    // 设置按钮事件
+    const settingsBtn = panel.querySelector('.settings-btn');
+    const settingsPanel = panel.querySelector('#settingsPanel');
+    const closeSettingsBtn = panel.querySelector('.close-settings-btn');
+    const apiSettingsGroup = panel.querySelector('#apiSettingsGroup');
+    const useCustomAPICheckbox = panel.querySelector('#useCustomAPI');
+
+    settingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        settingsPanel.classList.toggle('hidden');
+        if (!settingsPanel.classList.contains('hidden')) {
+            loadConfigToForm();
+        }
+    });
+
+    closeSettingsBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        settingsPanel.classList.add('hidden');
+    });
+
+    // 自定义API复选框事件
+    useCustomAPICheckbox.addEventListener('change', (e) => {
+        if (e.target.checked) {
+            apiSettingsGroup.classList.remove('hidden');
+        } else {
+            apiSettingsGroup.classList.add('hidden');
+        }
+    });
+
+    // 加载配置到表单
+    async function loadConfigToForm() {
+        const config = await loadConfig();
+        const useCustomAPICheckbox = panel.querySelector('#useCustomAPI');
+        const apiEndpointInput = panel.querySelector('#apiEndpoint');
+        const apiKeyInput = panel.querySelector('#apiKey');
+        const modelNameInput = panel.querySelector('#modelName');
+        const apiSettingsGroup = panel.querySelector('#apiSettingsGroup');
+
+        if (useCustomAPICheckbox) {
+            useCustomAPICheckbox.checked = config.useCustomAPI;
+        }
+        if (apiEndpointInput) {
+            apiEndpointInput.value = config.apiEndpoint || DEFAULT_CONFIG.apiEndpoint;
+        }
+        if (apiKeyInput) {
+            apiKeyInput.value = config.apiKey || '';
+        }
+        if (modelNameInput) {
+            modelNameInput.value = config.model || DEFAULT_CONFIG.model;
+        }
+        if (apiSettingsGroup) {
+            if (config.useCustomAPI) {
+                apiSettingsGroup.classList.remove('hidden');
+            } else {
+                apiSettingsGroup.classList.add('hidden');
+            }
+        }
+    }
+
+    // 保存配置按钮事件
+    const saveConfigBtn = panel.querySelector('#saveConfigBtn');
+    saveConfigBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const useCustomAPICheckbox = panel.querySelector('#useCustomAPI');
+        const apiEndpointInput = panel.querySelector('#apiEndpoint');
+        const apiKeyInput = panel.querySelector('#apiKey');
+        const modelNameInput = panel.querySelector('#modelName');
+
+        const config = {
+            useCustomAPI: useCustomAPICheckbox ? useCustomAPICheckbox.checked : false,
+            apiEndpoint: apiEndpointInput ? apiEndpointInput.value.trim() : DEFAULT_CONFIG.apiEndpoint,
+            apiKey: apiKeyInput ? apiKeyInput.value.trim() : '',
+            model: modelNameInput ? modelNameInput.value.trim() : DEFAULT_CONFIG.model
+        };
+
+        await saveConfig(config);
+        showSaveSuccess();
+        
+        // 通知background更新配置
+        chrome.runtime.sendMessage({
+            action: 'updateConfig',
+            config: config
+        });
+    });
+
+    // 文本输入发送功能
+    const textInput = panel.querySelector('#textInput');
+    const sendTextBtn = panel.querySelector('#sendTextBtn');
+
+    // 支持Enter发送，Shift+Enter换行
+    textInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            sendTextMessage();
+        }
+    });
+
+    sendTextBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        sendTextMessage();
+    });
+
+    async function sendTextMessage() {
+        const text = textInput.value.trim();
+        if (!text) {
+            return;
+        }
+
+        // 更新状态
+        selector.updateStatus('⏳ AI 正在绞尽脑汁思考中...');
+        
+        // 清空输入框
+        textInput.value = '';
+
+        // 显示等待状态
+        const responseContent = panel.querySelector('#responseContent');
+        if (responseContent) {
+            responseContent.innerHTML = `
+                <div class="response-time">
+                    <span class="time-label">时间：</span>
+                    <span class="time-value">${new Date().toLocaleString()}</span>
+                </div>
+                <div class="response-text">
+                    <h4>返回内容：</h4>
+                    <pre>等待 AI 回复...</pre>
+                </div>
+            `;
+        }
+
+        // 发送消息给background处理
+        chrome.runtime.sendMessage({
+            action: 'sendTextMessage',
+            text: text
+        });
+    }
+
+    // 初始加载配置
+    loadConfigToForm();
+
     return panel;
+}
+
+// 复制文本到剪贴板
+function copyToClipboard(text) {
+    navigator.clipboard.writeText(text).then(() => {
+        showCopySuccess();
+    }).catch(err => {
+        console.error('复制失败:', err);
+        showCopyFailed();
+    });
+}
+
+// 显示复制成功提示
+function showCopySuccess() {
+    const copyBtn = document.querySelector('.copy-btn');
+    if (copyBtn) {
+        const originalText = copyBtn.innerHTML;
+        copyBtn.innerHTML = '✓ 已复制';
+        copyBtn.classList.add('copy-success');
+        setTimeout(() => {
+            copyBtn.innerHTML = originalText;
+            copyBtn.classList.remove('copy-success');
+        }, 2000);
+    }
+}
+
+// 显示复制失败提示
+function showCopyFailed() {
+    const copyBtn = document.querySelector('.copy-btn');
+    if (copyBtn) {
+        const originalText = copyBtn.innerHTML;
+        copyBtn.innerHTML = '✗ 复制失败';
+        copyBtn.classList.add('copy-failed');
+        setTimeout(() => {
+            copyBtn.innerHTML = originalText;
+            copyBtn.classList.remove('copy-failed');
+        }, 2000);
+    }
 }
 
 // 修改显示返回内容的函数
@@ -675,20 +934,33 @@ function displayResponse(messageData) {
     }
     
     if (responseContent) {
+        const responseText = messageData.text || 'AI 脑子里一片空白，啥也没写';
         // 格式化显示内容
         const formattedContent = `
             <div class="response-time">
                 <span class="time-label">时间：</span>
                 <span class="time-value">${messageData.time}</span>
+                <button class="copy-btn" data-text="${escapeHtml(responseText)}">
+                    <span>📋</span>复制
+                </button>
             </div>
             <div class="response-text">
                 <h4>返回内容：</h4>
-                <pre>${messageData.text || 'AI 脑子里一片空白，啥也没写'}</pre>
+                <pre>${responseText}</pre>
                 <button class="expand-btn">展开全部</button>
             </div>
         `;
         
         responseContent.innerHTML = formattedContent;
+
+        // 添加复制按钮事件
+        const copyBtn = responseContent.querySelector('.copy-btn');
+        if (copyBtn) {
+            copyBtn.addEventListener('click', () => {
+                const text = copyBtn.getAttribute('data-text');
+                copyToClipboard(text);
+            });
+        }
 
         // 添加展开/收起功能
         const container = document.querySelector('.response-container');
@@ -707,6 +979,13 @@ function displayResponse(messageData) {
             }
         }
     }
+}
+
+// HTML转义函数
+function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
 }
 
 // 修改消息监听

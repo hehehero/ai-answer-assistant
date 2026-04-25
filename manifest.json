@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "AI助手",
   "short_name": "AI助手",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "一个帮助用户快速获取AI回答的Chrome浏览器扩展",
   "permissions": [
     "activeTab",
@@ -12,13 +12,14 @@
     "tabs",
     "cookies",
     "windows",
-    "system.display"
+    "system.display",
+    "storage"
   ],
   "host_permissions": [
-    "https://www.doubao.com/*"
+    "<all_urls>"
   ],
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'self'; frame-src https://*.doubao.com/"
+    "extension_pages": "script-src 'self'; object-src 'self'; frame-src *"
   },
   "action": {
     "default_icon": {
